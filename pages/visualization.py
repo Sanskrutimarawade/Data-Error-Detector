@@ -5,6 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from ui import apply_ui
+from services.detector import detect_outliers, detect_duplicates
 
 st.set_page_config(page_title="Visualization", layout="wide")
 
@@ -41,13 +42,7 @@ if chart == " Missing Values per Column":
         st.pyplot(fig)
 
 elif chart == " Outliers per Numeric Column":
-    outliers = {}
-    for col in df.select_dtypes(include=np.number).columns:
-        Q1, Q3 = df[col].quantile(0.25), df[col].quantile(0.75)
-        IQR    = Q3 - Q1
-        n = int(((df[col] < Q1-1.5*IQR) | (df[col] > Q3+1.5*IQR)).sum())
-        if n:
-            outliers[col] = n
+    _, outliers = detect_outliers(df)
     if not outliers:
         st.success(" No outliers found!")
     else:
@@ -58,7 +53,7 @@ elif chart == " Outliers per Numeric Column":
         st.pyplot(fig)
 
 elif chart == " Duplicate vs Unique Rows":
-    dups = int(df.duplicated().sum())
+    dups, _ = detect_duplicates(df)
     uniq = len(df) - dups
     fig, ax = plt.subplots()
     ax.barh(["Unique", "Duplicate"], [uniq, dups])
@@ -74,4 +69,4 @@ elif chart == " Box Plot":
         fig, ax  = plt.subplots()
         ax.boxplot(df[col_pick].dropna())
         ax.set_title(col_pick)
-        st.pyplot(fig)
+        st.pyplot(fig)

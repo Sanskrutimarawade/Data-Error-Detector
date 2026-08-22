@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
 from ui import apply_ui
+from services.cleaner import clean_dataset
 
 st.set_page_config(page_title="Clean Dataset", page_icon="🛠️", layout="wide")
 
@@ -22,38 +22,14 @@ fix_outliers = st.toggle("Cap Outliers (IQR)", value=True)
 st.divider()
 
 if st.button("▶ Run Cleaning"):
-    df = st.session_state["df"].copy()
-    log = []
+    cleaned_df, log = clean_dataset(
+        st.session_state["df"],
+        fix_nulls=fix_nulls,
+        fix_dups=fix_dups,
+        fix_outliers=fix_outliers
+    )
 
-    if fix_nulls:
-        for col in df.columns:
-            n = df[col].isnull().sum()
-            if n:
-                if df[col].dtype == "object":
-                    df[col].fillna(df[col].mode()[0], inplace=True)
-                    log.append(f" {col} — filled {n} nulls with mode")
-                else:
-                    df[col].fillna(df[col].median(), inplace=True)
-                    log.append(f" {col} — filled {n} nulls with median")
-
-    if fix_dups:
-        before = len(df)
-        df.drop_duplicates(inplace=True)
-        removed = before - len(df)
-        if removed:
-            log.append(f"Removed {removed} duplicate rows")
-
-    if fix_outliers:
-        for col in df.select_dtypes(include=np.number).columns:
-            Q1, Q3 = df[col].quantile(0.25), df[col].quantile(0.75)
-            IQR = Q3 - Q1
-            lower, upper = Q1 - 1.5*IQR, Q3 + 1.5*IQR
-            n = int(((df[col] < lower) | (df[col] > upper)).sum())
-            if n:
-                df[col] = df[col].clip(lower, upper)
-                log.append(f" {col} — capped {n} outliers")
-
-    st.session_state["cleaned_df"] = df
+    st.session_state["cleaned_df"] = cleaned_df
 
     if log:
         st.success(f"Cleaning done — {len(log)} fix(es) applied.")
@@ -63,12 +39,12 @@ if st.button("▶ Run Cleaning"):
         st.info("Nothing to fix — dataset is already clean!")
 
     st.subheader("Cleaned Preview")
-    st.dataframe(df.head(10), use_container_width=True)
+    st.dataframe(cleaned_df.head(10), use_container_width=True)
 
     orig = st.session_state["df"]
     st.subheader("Before vs After")
     c1, c2 = st.columns(2)
     c1.metric("Rows before", orig.shape[0])
-    c2.metric("Rows after", df.shape[0])
+    c2.metric("Rows after", cleaned_df.shape[0])
     c1.metric("Missing before", int(orig.isnull().sum().sum()))
-    c2.metric("Missing after", int(df.isnull().sum().sum()))
+    c2.metric("Missing after", int(cleaned_df.isnull().sum().sum()))
